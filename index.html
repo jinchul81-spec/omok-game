@@ -33,7 +33,6 @@
       padding: 16px;
     }
 
-    /* 상단 허브 이동 메뉴 */
     .game-nav {
       width: 100%;
       max-width: 480px;
@@ -215,12 +214,11 @@
 </head>
 <body>
 
-  <!-- 허브 이동 메뉴 (실제 주소로 교체해 사용하세요) -->
   <nav class="game-nav">
     <a href="https://jinchul81-spec.github.io/" class="nav-link">⚫⚪ AI 바둑</a>
     <a href="https://jinchul81-spec.github.io/shooting-game/" class="nav-link">🚀 우주 슈팅</a>
     <a href="#" class="nav-link active">⭕ 오목</a>
-    <a href="https://여기에-내-netlify-주소.netlify.app/" class="nav-link" target="_blank" rel="noopener">📝 글자수</a>
+    <a href="https://jinipapa.netlify.app/" class="nav-link" target="_blank" rel="noopener">📝 글자수</a>
   </nav>
 
   <header>
@@ -265,7 +263,7 @@
     const ctx = canvas.getContext("2d");
 
     let board = [];
-    let turn = "B"; // B: 흑(사용자), W: 백(AI)
+    let turn = "B";
     let moveHistory = [];
     let gameOver = false;
     let stats = JSON.parse(localStorage.getItem("omok_stats")) || { wins: 0, losses: 0 };
@@ -275,9 +273,34 @@
       localStorage.setItem("omok_stats", JSON.stringify(stats));
     }
 
-    function resizeCanvas() {
+    function drawBoard() {
       const rect = canvas.parentElement.getBoundingClientRect();
+      const width = rect.width;
+      if (width === 0) return;
+
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 
+      canvas.width = width * dpr;
+      canvas.height = width * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const padding = width / (SIZE + 1);
+      const cell = (width - padding * 2) / (SIZE - 1);
+
+      ctx.clearRect(0, 0, width, width);
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 1.2;
+
+      for (let i = 0; i < SIZE; i++) {
+        ctx.beginPath();
+        ctx.moveTo(padding, padding + i * cell);
+        ctx.lineTo(width - padding, padding + i * cell);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(padding + i * cell, padding);
+        ctx.lineTo(padding + i * cell, width - padding);
+        ctx.stroke();
+      }
+
+      const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+      ctx
