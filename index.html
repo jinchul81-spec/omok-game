@@ -101,8 +101,34 @@
       padding: 10px 14px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       font-size: 13px;
+    }
+
+    .level-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--bg-color);
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--muted-color);
+    }
+
+    .level-select {
+      background-color: var(--card-color);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
     }
 
     .turn-text {
@@ -245,6 +271,15 @@
       <span>AI: <strong>백돌(○)</strong></span>
     </div>
 
+    <div class="level-bar">
+      <span id="speed-info">초보 · 반응속도: 1.2초</span>
+      <select id="level-select" class="level-select">
+        <option value="easy" selected>초보 (1.2초 · 쉬움)</option>
+        <option value="normal">중수 (0.9초 · 보통)</option>
+        <option value="hard">고수 (0.6초 · 어려움)</option>
+      </select>
+    </div>
+
     <div class="board-wrapper">
       <canvas id="omokBoard" width="340" height="340"></canvas>
     </div>
@@ -278,11 +313,43 @@
     const PADDING = 18;
     const CELL = (BOARD_PX - PADDING * 2) / (SIZE - 1);
 
+    const LEVEL_CONFIG = {
+      easy: {
+        label: "초보",
+        delayMs: 1200,
+        atkWeight: 0.9,
+        defWeight: 0.45,
+        randomness: 95
+      },
+      normal: {
+        label: "중수",
+        delayMs: 900,
+        atkWeight: 1.0,
+        defWeight: 0.85,
+        randomness: 25
+      },
+      hard: {
+        label: "고수",
+        delayMs: 600,
+        atkWeight: 1.15,
+        defWeight: 1.2,
+        randomness: 4
+      }
+    };
+
     let board = [];
     let turn = "B";
     let moveHistory = [];
     let gameOver = false;
+    let aiTimer = null;
+    let level = "easy";
     let stats = JSON.parse(localStorage.getItem("omok_stats")) || { wins: 0, losses: 0 };
+
+    function updateLevelDisplay() {
+      const cfg = LEVEL_CONFIG[level];
+      const sec = (cfg.delayMs / 1000).toFixed(1);
+      document.getElementById("speed-info").textContent = `${cfg.label} · 반응속도: ${sec}초`;
+    }
 
     function updateStats() {
       document.getElementById("stats-text").textContent = `전적: ${stats.wins}승 ${stats.losses}패`;
@@ -343,11 +410,16 @@
     }
 
     function initBoard() {
+      if (aiTimer) {
+        clearTimeout(aiTimer);
+        aiTimer = null;
+      }
       board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
       turn = "B";
       moveHistory = [];
       gameOver = false;
       document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      updateLevelDisplay();
       drawBoard();
     }
 
@@ -431,6 +503,7 @@
 
     function aiTurn() {
       if (gameOver) return;
+      const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG.easy;
       let best = { r: 7, c: 7, score: -1 };
 
       for (let r = 0; r < SIZE; r++) {
@@ -444,7 +517,7 @@
           const def = scoreCell(r, c, "B");
           board[r][c] = null;
 
-          const s = atk * 1.1 + def + Math.random() * 6;
+          const s = atk * cfg.atkWeight + def * cfg.defWeight + Math.random() * cfg.randomness;
           if (s > best.score) {
             best = { r, c, score: s };
           }
@@ -469,15 +542,25 @@
 
       if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
         if (makeMove(r, c, "B") && !gameOver) {
+          const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG.easy;
           turn = "W";
           document.getElementById("turn-text").textContent = "AI 생각 중 (백)...";
-          setTimeout(aiTurn, 250);
+          aiTimer = setTimeout(aiTurn, cfg.delayMs);
         }
       }
     });
 
+    document.getElementById("level-select").addEventListener("change", (e) => {
+      level = e.target.value;
+      updateLevelDisplay();
+    });
+
     document.getElementById("undo-btn").addEventListener("click", () => {
       if (gameOver || moveHistory.length < 2) return;
+      if (aiTimer) {
+        clearTimeout(aiTimer);
+        aiTimer = null;
+      }
       for (let i = 0; i < 2; i++) {
         const last = moveHistory.pop();
         board[last.r][last.c] = null;
