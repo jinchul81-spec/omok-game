@@ -87,9 +87,13 @@
       border-radius: 16px;
       padding: 16px;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
 
     .status-bar {
+      width: 100%;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -107,23 +111,30 @@
     }
 
     .board-wrapper {
-      width: 100%;
+      width: 360px;
+      height: 360px;
+      max-width: 100%;
       aspect-ratio: 1 / 1;
       background-color: #d97706;
       border-radius: 12px;
       padding: 10px;
       box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.45);
-      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     canvas {
-      width: 100%;
-      height: 100%;
+      width: 340px;
+      height: 340px;
+      max-width: 100%;
+      max-height: 100%;
       display: block;
       cursor: pointer;
     }
 
     .controls {
+      width: 100%;
       display: flex;
       gap: 10px;
       margin-top: 14px;
@@ -150,6 +161,7 @@
     }
 
     .stats {
+      width: 100%;
       margin-top: 12px;
       text-align: center;
       font-size: 12px;
@@ -234,7 +246,7 @@
     </div>
 
     <div class="board-wrapper">
-      <canvas id="omokBoard"></canvas>
+      <canvas id="omokBoard" width="340" height="340"></canvas>
     </div>
 
     <div class="controls">
@@ -262,6 +274,10 @@
     const canvas = document.getElementById("omokBoard");
     const ctx = canvas.getContext("2d");
 
+    const BOARD_PX = 340;
+    const PADDING = 18;
+    const CELL = (BOARD_PX - PADDING * 2) / (SIZE - 1);
+
     let board = [];
     let turn = "B";
     let moveHistory = [];
@@ -274,33 +290,211 @@
     }
 
     function drawBoard() {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const width = rect.width;
-      if (width === 0) return;
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
 
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = width * dpr;
-      canvas.height = width * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const padding = width / (SIZE + 1);
-      const cell = (width - padding * 2) / (SIZE - 1);
-
-      ctx.clearRect(0, 0, width, width);
-      ctx.strokeStyle = "#451a03";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#290f02";
+      ctx.lineWidth = 1.5;
 
       for (let i = 0; i < SIZE; i++) {
+        const pos = PADDING + i * CELL;
+
         ctx.beginPath();
-        ctx.moveTo(padding, padding + i * cell);
-        ctx.lineTo(width - padding, padding + i * cell);
+        ctx.moveTo(PADDING, pos);
+        ctx.lineTo(BOARD_PX - PADDING, pos);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(padding + i * cell, padding);
-        ctx.lineTo(padding + i * cell, width - padding);
+        ctx.moveTo(pos, PADDING);
+        ctx.lineTo(pos, BOARD_PX - PADDING);
         ctx.stroke();
       }
 
       const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
-      ctx
+      ctx.fillStyle = "#290f02";
+      stars.forEach(([r, c]) => {
+        ctx.beginPath();
+        ctx.arc(PADDING + c * CELL, PADDING + r * CELL, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      moveHistory.forEach((m, idx) => {
+        const x = PADDING + m.c * CELL;
+        const y = PADDING + m.r * CELL;
+        const rad = CELL * 0.42;
+
+        ctx.beginPath();
+        ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = m.color === "B" ? "#111827" : "#f8fafc";
+        ctx.fill();
+
+        if (m.color === "W") {
+          ctx.strokeStyle = "#290f02";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        if (idx === moveHistory.length - 1) {
+          ctx.strokeStyle = "#f43f5e";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      });
+    }
+
+    function initBoard() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+      turn = "B";
+      moveHistory = [];
+      gameOver = false;
+      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      drawBoard();
+    }
+
+    function countDirection(r, c, dr, dc, color) {
+      let count = 0;
+      let nr = r + dr, nc = c + dc;
+      while (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === color) {
+        count++;
+        nr += dr;
+        nc += dc;
+      }
+      return count;
+    }
+
+    function checkWin(r, c, color) {
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      for (const [dr, dc] of dirs) {
+        const total = 1 + countDirection(r, c, dr, dc, color) + countDirection(r, c, -dr, -dc, color);
+        if (color === "W" && total >= 5) return true;
+        if (color === "B" && total === 5) return true;
+      }
+      return false;
+    }
+
+    function isOverlineBlack(r, c) {
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      return dirs.some(([dr, dc]) => {
+        const total = 1 + countDirection(r, c, dr, dc, "B") + countDirection(r, c, -dr, -dc, "B");
+        return total >= 6;
+      });
+    }
+
+    function finishGame(msg, isWin) {
+      gameOver = true;
+      if (isWin) stats.wins++;
+      else stats.losses++;
+      updateStats();
+
+      document.getElementById("modal-title").textContent = isWin ? "승리했습니다!" : "아쉽게 패배했습니다";
+      document.getElementById("modal-body").textContent = msg;
+      document.getElementById("result-modal").classList.add("active");
+    }
+
+    function makeMove(r, c, color) {
+      if (gameOver || board[r][c] !== null) return false;
+      if (color === "B") {
+        board[r][c] = "B";
+        if (isOverlineBlack(r, c)) {
+          board[r][c] = null;
+          alert("흑돌 6목 이상(장목)은 둘 수 없습니다.");
+          return false;
+        }
+      } else {
+        board[r][c] = "W";
+      }
+
+      moveHistory.push({ r, c, color });
+      drawBoard();
+
+      if (checkWin(r, c, color)) {
+        finishGame(color === "B" ? "흑돌 5목 완성! 대국에서 승리했습니다." : "AI 백돌이 먼저 5목을 완성했습니다.", color === "B");
+        return true;
+      }
+      return true;
+    }
+
+    function scoreCell(r, c, color) {
+      const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+      let totalScore = 0;
+      for (const [dr, dc] of dirs) {
+        const line = 1 + countDirection(r, c, dr, dc, color) + countDirection(r, c, -dr, -dc, color);
+        if (line >= 5) totalScore += 10000;
+        else if (line === 4) totalScore += 1200;
+        else if (line === 3) totalScore += 250;
+        else if (line === 2) totalScore += 40;
+      }
+      const centerDist = Math.abs(r - 7) + Math.abs(c - 7);
+      totalScore += Math.max(0, 14 - centerDist);
+      return totalScore;
+    }
+
+    function aiTurn() {
+      if (gameOver) return;
+      let best = { r: 7, c: 7, score: -1 };
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c] !== null) continue;
+          board[r][c] = "W";
+          const atk = scoreCell(r, c, "W");
+          board[r][c] = null;
+
+          board[r][c] = "B";
+          const def = scoreCell(r, c, "B");
+          board[r][c] = null;
+
+          const s = atk * 1.1 + def + Math.random() * 6;
+          if (s > best.score) {
+            best = { r, c, score: s };
+          }
+        }
+      }
+
+      if (!makeMove(best.r, best.c, "W")) return;
+      turn = "B";
+      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+    }
+
+    canvas.addEventListener("click", (e) => {
+      if (turn !== "B" || gameOver) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = BOARD_PX / rect.width;
+      const scaleY = BOARD_PX / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+
+      const c = Math.round((x - PADDING) / CELL);
+      const r = Math.round((y - PADDING) / CELL);
+
+      if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
+        if (makeMove(r, c, "B") && !gameOver) {
+          turn = "W";
+          document.getElementById("turn-text").textContent = "AI 생각 중 (백)...";
+          setTimeout(aiTurn, 250);
+        }
+      }
+    });
+
+    document.getElementById("undo-btn").addEventListener("click", () => {
+      if (gameOver || moveHistory.length < 2) return;
+      for (let i = 0; i < 2; i++) {
+        const last = moveHistory.pop();
+        board[last.r][last.c] = null;
+      }
+      turn = "B";
+      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      drawBoard();
+    });
+
+    document.getElementById("restart-btn").addEventListener("click", initBoard);
+    document.getElementById("modal-restart-btn").addEventListener("click", () => {
+      document.getElementById("result-modal").classList.remove("active");
+      initBoard();
+    });
+
+    updateStats();
+    initBoard();
+  </script>
+</body>
+</html>
