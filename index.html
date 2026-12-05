@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>온라인 AI 오목 대련 - 15×15 보드게임</title>
+  <title>Omok (Gomoku) vs AI · 오목 · 五目並べ · 五子棋</title>
   <style>
     :root {
       --bg-color: #090d16;
@@ -62,6 +62,11 @@
       color: #090d16;
       border-color: var(--accent-color);
     }
+
+    .lang-bar { width:100%; max-width:480px; display:flex; gap:6px; justify-content:center; margin-bottom:10px; }
+    .lang-bar button { flex:1; max-width:90px; padding:7px 4px; border-radius:999px; border:1px solid var(--border-color); background:var(--card-color); color:var(--muted-color); font-size:13px; font-weight:600; cursor:pointer; }
+    .lang-bar button[aria-pressed="true"] { background:var(--accent-color); color:#090d16; border-color:var(--accent-color); }
+    @media (max-width:480px){ .lang-bar{ margin-bottom:6px; } .lang-bar button{ padding:6px 2px; font-size:12px; } }
 
     header {
       text-align: center;
@@ -265,29 +270,31 @@
 
   <nav class="game-nav">
     <a href="https://jinchul81-spec.github.io/" class="nav-link">⚫⚪ AI 바둑</a>
-    <a href="https://jinchul81-spec.github.io/shooting-game/" class="nav-link">🚀 우주 슈팅</a>
+    <a href="https://jinchul81-spec.github.io/shooting-game/" class="nav-link">🐢 거북선</a>
     <a href="#" class="nav-link active">⭕ 오목</a>
     <a href="https://jinipapa.netlify.app/" class="nav-link" target="_blank" rel="noopener">📝 글자수</a>
   </nav>
 
+  <div class="lang-bar" id="lang-bar"><button data-l="en">EN</button><button data-l="ja">日本語</button><button data-l="zh">中文</button><button data-l="ko">한국어</button></div>
+
   <header>
-    <h1>온라인 AI 오목 대련</h1>
-    <p>가로·세로·대각선으로 먼저 5목을 완성하세요!</p>
+    <h1 data-i="title">온라인 AI 오목 대련</h1>
+    <p data-i="sub">가로·세로·대각선으로 먼저 5목을 완성하세요!</p>
   </header>
 
   <main class="container">
     <div class="status-bar">
-      <span>나: <strong>흑돌(●)</strong></span>
+      <span data-i="me">나: <strong>흑돌(●)</strong></span>
       <span class="turn-text" id="turn-text">내 차례 (흑)</span>
-      <span>AI: <strong>백돌(○)</strong></span>
+      <span data-i="ai">AI: <strong>백돌(○)</strong></span>
     </div>
 
     <div class="level-bar">
       <span id="speed-info">초보 · 반응속도: 1.2초</span>
       <select id="level-select" class="level-select">
-        <option value="easy" selected>초보 (1.2초 · 쉬움)</option>
-        <option value="normal">중수 (0.9초 · 보통)</option>
-        <option value="hard">고수 (0.6초 · 어려움)</option>
+        <option value="easy" selected data-i="o_easy">초보 (1.2초 · 쉬움)</option>
+        <option value="normal" data-i="o_normal">중수 (0.9초 · 보통)</option>
+        <option value="hard" data-i="o_hard">고수 (0.6초 · 어려움)</option>
       </select>
     </div>
 
@@ -296,8 +303,8 @@
     </div>
 
     <div class="controls">
-      <button id="undo-btn" class="btn btn-secondary">한 수 무르기</button>
-      <button id="restart-btn" class="btn btn-primary">새 대국</button>
+      <button id="undo-btn" class="btn btn-secondary" data-i="undo">한 수 무르기</button>
+      <button id="restart-btn" class="btn btn-primary" data-i="restart">새 대국</button>
     </div>
 
     <div class="stats" id="stats-text">전적: 0승 0패</div>
@@ -311,7 +318,7 @@
     <div class="modal-content">
       <div class="modal-title" id="modal-title">대국 종료</div>
       <div class="modal-body" id="modal-body"></div>
-      <button class="btn btn-primary" style="width: 100%;" id="modal-restart-btn">다시 대국하기</button>
+      <button class="btn btn-primary" style="width: 100%;" id="modal-restart-btn" data-i="again">다시 대국하기</button>
     </div>
   </div>
 
@@ -355,17 +362,35 @@
     let gameOver = false;
     let aiTimer = null;
     let level = "easy";
-    let stats = JSON.parse(localStorage.getItem("omok_stats")) || { wins: 0, losses: 0 };
+    let stats = { wins: 0, losses: 0 };
+    try { stats = JSON.parse(localStorage.getItem("omok_stats")) || stats; } catch (e) {}
+
+    const T = {
+      ko:{title:"온라인 AI 오목 대련",sub:"가로·세로·대각선으로 먼저 5목을 완성하세요!",me:"나: <strong>흑돌(●)</strong>",ai:"AI: <strong>백돌(○)</strong>",o_easy:"초보 (1.2초 · 쉬움)",o_normal:"중수 (0.9초 · 보통)",o_hard:"고수 (0.6초 · 어려움)",undo:"한 수 무르기",restart:"새 대국",again:"다시 대국하기",lv_easy:"초보",lv_normal:"중수",lv_hard:"고수",speed:"{l} · 반응속도: {s}초",stats:"전적: {w}승 {l}패",myTurn:"내 차례 (흑)",aiThink:"AI 생각 중 (백)...",win:"승리했습니다!",lose:"아쉽게 패배했습니다",winMsg:"흑돌 5목 완성! 대국에서 승리했습니다.",loseMsg:"AI 백돌이 먼저 5목을 완성했습니다.",overline:"흑돌 6목 이상(장목)은 둘 수 없습니다."},
+      en:{title:"Omok vs AI",sub:"Get five in a row — across, down or diagonal — first!",me:"You: <strong>Black (●)</strong>",ai:"AI: <strong>White (○)</strong>",o_easy:"Easy (1.2s)",o_normal:"Normal (0.9s)",o_hard:"Hard (0.6s)",undo:"Undo",restart:"New game",again:"Play again",lv_easy:"Easy",lv_normal:"Normal",lv_hard:"Hard",speed:"{l} · AI speed: {s}s",stats:"Record: {w}W {l}L",myTurn:"Your turn (Black)",aiThink:"AI is thinking (White)...",win:"You win!",lose:"So close!",winMsg:"Five in a row with Black — you beat the AI!",loseMsg:"The AI made five in a row first.",overline:"Black can't make six or more in a row."},
+      ja:{title:"AI 五目並べ",sub:"縦・横・斜めに先に5つ並べよう！",me:"あなた: <strong>黒(●)</strong>",ai:"AI: <strong>白(○)</strong>",o_easy:"初級 (1.2秒)",o_normal:"中級 (0.9秒)",o_hard:"上級 (0.6秒)",undo:"一手戻す",restart:"新しい対局",again:"もう一度",lv_easy:"初級",lv_normal:"中級",lv_hard:"上級",speed:"{l} · AIの速さ: {s}秒",stats:"戦績: {w}勝 {l}敗",myTurn:"あなたの番 (黒)",aiThink:"AI 思考中 (白)...",win:"勝ちました！",lose:"惜しい！負けました",winMsg:"黒で五目完成！AIに勝ちました。",loseMsg:"AIの白が先に五目を完成しました。",overline:"黒は6つ以上（長連）は打てません。"},
+      zh:{title:"AI 五子棋",sub:"横、竖、斜线先连成五子即可获胜！",me:"你: <strong>黑子(●)</strong>",ai:"AI: <strong>白子(○)</strong>",o_easy:"初级 (1.2秒)",o_normal:"中级 (0.9秒)",o_hard:"高级 (0.6秒)",undo:"悔一步",restart:"新对局",again:"再来一局",lv_easy:"初级",lv_normal:"中级",lv_hard:"高级",speed:"{l} · AI速度: {s}秒",stats:"战绩: {w}胜 {l}负",myTurn:"轮到你 (黑)",aiThink:"AI 思考中 (白)...",win:"你赢了！",lose:"差一点！输了",winMsg:"黑子连成五子，你战胜了AI！",loseMsg:"AI 白子先连成了五子。",overline:"黑子不能连成六子以上（长连）。"}
+    };
+    let lang = (()=>{ try { const v = localStorage.getItem("omok_lang"); if (v && T[v]) return v; } catch(e){} const n=(navigator.language||"en").slice(0,2); return T[n]?n:"en"; })();
+    function t(k, v) { let s = (T[lang]||T.en)[k] || T.ko[k] || k; if (v) for (const x in v) s = s.replace("{"+x+"}", v[x]); return s; }
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i]").forEach(el => { el.innerHTML = t(el.dataset.i); });
+      document.querySelectorAll("#lang-bar button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === lang));
+      updateLevelDisplay(); updateStats();
+      if (!gameOver) document.getElementById("turn-text").textContent = turn === "B" ? t("myTurn") : t("aiThink");
+    }
+    document.getElementById("lang-bar").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; lang = b.dataset.l; try { localStorage.setItem("omok_lang", lang); } catch(e){} applyLang(); });
 
     function updateLevelDisplay() {
       const cfg = LEVEL_CONFIG[level];
       const sec = (cfg.delayMs / 1000).toFixed(1);
-      document.getElementById("speed-info").textContent = `${cfg.label} · 반응속도: ${sec}초`;
+      document.getElementById("speed-info").textContent = t("speed", { l: t("lv_" + level), s: sec });
     }
 
     function updateStats() {
-      document.getElementById("stats-text").textContent = `전적: ${stats.wins}승 ${stats.losses}패`;
-      localStorage.setItem("omok_stats", JSON.stringify(stats));
+      document.getElementById("stats-text").textContent = t("stats", { w: stats.wins, l: stats.losses });
+      try { localStorage.setItem("omok_stats", JSON.stringify(stats)); } catch (e) {}
     }
 
     function drawBoard() {
@@ -430,7 +455,7 @@
       turn = "B";
       moveHistory = [];
       gameOver = false;
-      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      document.getElementById("turn-text").textContent = t("myTurn");
       updateLevelDisplay();
       drawBoard();
     }
@@ -470,7 +495,7 @@
       else stats.losses++;
       updateStats();
 
-      document.getElementById("modal-title").textContent = isWin ? "승리했습니다!" : "아쉽게 패배했습니다";
+      document.getElementById("modal-title").textContent = isWin ? t("win") : t("lose");
       document.getElementById("modal-body").textContent = msg;
       document.getElementById("result-modal").classList.add("active");
     }
@@ -481,7 +506,7 @@
         board[r][c] = "B";
         if (isOverlineBlack(r, c)) {
           board[r][c] = null;
-          alert("흑돌 6목 이상(장목)은 둘 수 없습니다.");
+          alert(t("overline"));
           return false;
         }
       } else {
@@ -492,7 +517,7 @@
       drawBoard();
 
       if (checkWin(r, c, color)) {
-        finishGame(color === "B" ? "흑돌 5목 완성! 대국에서 승리했습니다." : "AI 백돌이 먼저 5목을 완성했습니다.", color === "B");
+        finishGame(color === "B" ? t("winMsg") : t("loseMsg"), color === "B");
         return true;
       }
       return true;
@@ -538,7 +563,7 @@
 
       if (!makeMove(best.r, best.c, "W")) return;
       turn = "B";
-      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      document.getElementById("turn-text").textContent = t("myTurn");
     }
 
     canvas.addEventListener("click", (e) => {
@@ -556,7 +581,7 @@
         if (makeMove(r, c, "B") && !gameOver) {
           const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG.easy;
           turn = "W";
-          document.getElementById("turn-text").textContent = "AI 생각 중 (백)...";
+          document.getElementById("turn-text").textContent = t("aiThink");
           aiTimer = setTimeout(aiTurn, cfg.delayMs);
         }
       }
@@ -578,7 +603,7 @@
         board[last.r][last.c] = null;
       }
       turn = "B";
-      document.getElementById("turn-text").textContent = "내 차례 (흑)";
+      document.getElementById("turn-text").textContent = t("myTurn");
       drawBoard();
     });
 
@@ -590,6 +615,7 @@
 
     updateStats();
     initBoard();
+    applyLang();
   </script>
 </body>
 </html>
